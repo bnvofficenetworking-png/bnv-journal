@@ -1,5 +1,9 @@
 # BNV Journal de Trading — historique des versions
 
+## Version 2026.2.4 — 2 décembre 2026
+
+- Rangement : le calcul du capital (capital + dépôts − retraits, capital opérationnel) existe maintenant en un seul endroit au lieu de 6 copies. Aucun changement visible.
+
 ## Version 2026.2.3 — 2 décembre 2026
 
 - « En savoir plus » : nouvelle partie « Comment sont faits les calculs » (capital opérationnel, R1, PR2 en deux journées, R réalisé, taux de réussite, limites) et numéro de version.

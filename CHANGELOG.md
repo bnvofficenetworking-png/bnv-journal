@@ -1,5 +1,10 @@
 # BNV Journal de Trading — historique des versions
 
+## Version 2026.2.1 — 2 décembre 2026
+
+- Capital par défaut identique partout (10 000 $ si le champ Capital est vide) pour le R réalisé des anciens trades.
+- Calcul interne des phases : nombre impair de trades réparti comme à l'écran (9 → 5 + 4), sans changement visible.
+
 ## Version 2026.2 — 2 décembre 2026
 
 ### Fiabilité

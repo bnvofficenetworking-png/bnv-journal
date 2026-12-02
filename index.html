@@ -249,7 +249,7 @@ window.isBNVOwner = isBNVOwner;</script>
 <meta name="description" content="Journal de trading professionnel : suivi des trades, gestion du risque (limites de perte LP1 / LP2), calculateur de position Futures et CFD, statistiques et analyses.">
 <meta name="author" content="BNV">
 <meta name="application-name" content="BNV Journal de Trading">
-<meta name="version" content="2026.1">
+<meta name="version" content="2026.1.1">
 <meta name="theme-color" content="#050b18">
 <meta name="color-scheme" content="dark light">
 <meta property="og:type" content="website">
@@ -1869,7 +1869,7 @@ background:rgba(2,6,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:bl
 <div><h4>Informations légales</h4><a href="#" onclick="bnvLegalOpen('cgu');return false;">Conditions d'utilisation</a><a href="#" onclick="bnvLegalOpen('conf');return false;">Confidentialité</a><a href="#" onclick="bnvLegalOpen('mentions');return false;">Mentions légales</a><a href="#" onclick="bnvLegalOpen('risque');return false;">Avertissement sur les risques</a></div>
 </div>
 <p class="bnv-lp-warn"><b>Avertissement sur les risques :</b> le trading de produits financiers (Futures, CFD, Forex, cryptomonnaies) comporte un risque élevé de perte en capital et ne convient pas à tous. Les résultats passés ne préjugent pas des résultats futurs. BNV Journal de Trading est un outil de suivi et d'analyse : il ne fournit aucun conseil en investissement et n'exécute aucun ordre.</p>
-<p class="bnv-lp-copy">© 2026 BNV — Tous droits réservés. · Version 2026.1 du 21 novembre 2026</p>
+<p class="bnv-lp-copy">© 2026 BNV — Tous droits réservés. · Version 2026.1.1 du 2 décembre 2026</p>
 </div>
 </footer>
 </div>
@@ -1893,7 +1893,7 @@ background:rgba(2,6,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:bl
 </div>
 <div class="hcb-row">
 <span class="hcb-label">Courtier</span>
-<span class="hcb-val"><input id="h-broker" value="IC Markets Global Ltd" placeholder="Courtier"/></span>
+<span class="hcb-val"><input id="h-broker" value="" placeholder="Courtier"/></span>
 </div>
 </div>
 <button type="button" id="bnv-theme-btn" class="bnv-theme-btn" onclick="bnvCycleTheme()">☀ Clair</button>
@@ -2076,7 +2076,7 @@ background:rgba(2,6,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:bl
 <h4>Configuration du Compte</h4>
 <div class="cfg-row">
 <span class="cfg-lbl">Type de compte</span>
-<span class="cfg-val"><input id="c-type" value="IC Markets Global Ltd" style="width:150px;text-align:right;font-size:12px"/></span>
+<span class="cfg-val"><input id="c-type" value="" placeholder="Courtier" style="width:150px;text-align:right;font-size:12px"/></span>
 </div>
 <div class="cfg-row">
 <span class="cfg-lbl">Capital Total (100%)</span>
@@ -3455,31 +3455,31 @@ const MC_FUTURES=[
 {sym:"SB",name:"Sugar #11",exch:"ICE",group:"Softs",day:500,init:1386,tickVal:11.20,tickSz:"0.01",sz:"112 000 lbs",color:"#fff"},
 ];
 const MC_CFD=[
-{sym:"EURUSD",name:"Euro / US Dollar",exch:"IC Markets",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.1",color:"#0077bb",ccy:"USD"},
-{sym:"GBPUSD",name:"British Pound / USD",exch:"IC Markets",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.3",color:"#0077bb",ccy:"USD"},
-{sym:"USDJPY",name:"US Dollar / Yen",exch:"IC Markets",group:"Currencies",pip:0.01,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.1",color:"#0077bb",ccy:"JPY"},
-{sym:"AUDUSD",name:"Australian Dollar / USD",exch:"IC Markets",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.1",color:"#0077bb",ccy:"USD"},
-{sym:"USDCAD",name:"US Dollar / CAD",exch:"IC Markets",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.2",color:"#0077bb",ccy:"CAD"},
-{sym:"USDCHF",name:"US Dollar / Swiss Franc",exch:"IC Markets",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.2",color:"#0077bb",ccy:"CHF"},
-{sym:"NZDUSD",name:"New Zealand Dollar / USD",exch:"IC Markets",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.2",color:"#0077bb",ccy:"USD"},
-{sym:"EURGBP",name:"Euro / British Pound",exch:"IC Markets",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.2",color:"#0077bb",ccy:"GBP"},
-{sym:"EURJPY",name:"Euro / Japanese Yen",exch:"IC Markets",group:"Currencies",pip:0.01,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.4",color:"#0077bb",ccy:"JPY"},
-{sym:"GBPJPY",name:"GBP / Japanese Yen",exch:"IC Markets",group:"Currencies",pip:0.01,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.6",color:"#0077bb",ccy:"JPY"},
-{sym:"EURCAD",name:"Euro / CAD",exch:"IC Markets",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.5",color:"#0077bb",ccy:"CAD"},
-{sym:"XAUUSD",name:"Gold Spot / USD",exch:"IC Markets",group:"Metals",pip:0.01,lotSz:100,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.13",color:"#F5A623",ccy:"USD"},
-{sym:"XAGUSD",name:"Silver Spot / USD",exch:"IC Markets",group:"Metals",pip:0.01,lotSz:5000,minLot:0.01,stepLot:0.01,levMax:200,spread:"1.5",color:"#888",ccy:"USD"},
-{sym:"XCUUSD",name:"Copper / USD",exch:"IC Markets",group:"Metals",pip:0.0001,lotSz:25000,minLot:0.01,stepLot:0.01,levMax:50,spread:"0.5",color:"#CD7F32",ccy:"USD"},
-{sym:"BTC/USD",name:"Bitcoin / USD",exch:"IC Markets",group:"Crypto Indices",pip:1,lotSz:1,minLot:0.01,stepLot:0.01,levMax:2,spread:"50",color:"#F7931A",ccy:"USD"},
-{sym:"ETH/USD",name:"Ethereum / USD",exch:"IC Markets",group:"Crypto Indices",pip:0.01,lotSz:1,minLot:0.01,stepLot:0.01,levMax:2,spread:"2",color:"#627EEA",ccy:"USD"},
-{sym:"SOL/USD",name:"Solana / USD",exch:"IC Markets",group:"Crypto Indices",pip:0.01,lotSz:1,minLot:0.01,stepLot:0.01,levMax:2,spread:"0.5",color:"#9945FF",ccy:"USD"},
-{sym:"US500",name:"S&P 500 Index CFD",exch:"IC Markets",group:"Indices",pip:0.01,lotSz:1,minLot:0.1,stepLot:0.1,levMax:200,spread:"0.4",color:"#4D9FFF",ccy:"USD"},
-{sym:"US30",name:"Dow Jones 30 CFD",exch:"IC Markets",group:"Indices",pip:1,lotSz:1,minLot:0.1,stepLot:0.1,levMax:200,spread:"2",color:"#4D9FFF",ccy:"USD"},
-{sym:"USTEC",name:"NASDAQ 100 CFD",exch:"IC Markets",group:"Indices",pip:0.01,lotSz:1,minLot:0.1,stepLot:0.1,levMax:200,spread:"1",color:"#4D9FFF",ccy:"USD"},
-{sym:"UK100",name:"FTSE 100 CFD",exch:"IC Markets",group:"Indices",pip:0.1,lotSz:1,minLot:0.1,stepLot:0.1,levMax:200,spread:"1",color:"#4D9FFF",ccy:"GBP"},
-{sym:"GER40",name:"DAX 40 CFD",exch:"IC Markets",group:"Indices",pip:0.1,lotSz:1,minLot:0.1,stepLot:0.1,levMax:200,spread:"1",color:"#4D9FFF",ccy:"EUR"},
-{sym:"USOIL",name:"WTI Crude Oil CFD",exch:"IC Markets",group:"Energies",pip:0.01,lotSz:100,minLot:0.01,stepLot:0.01,levMax:200,spread:"0.04",color:"#F5A623",ccy:"USD"},
-{sym:"UKOIL",name:"Brent Crude CFD",exch:"IC Markets",group:"Energies",pip:0.01,lotSz:100,minLot:0.01,stepLot:0.01,levMax:200,spread:"0.05",color:"#F5A623",ccy:"USD"},
-{sym:"NATGAS",name:"Natural Gas CFD",exch:"IC Markets",group:"Energies",pip:0.001,lotSz:10000,minLot:0.01,stepLot:0.01,levMax:200,spread:"0.005",color:"#aaa",ccy:"USD"},
+{sym:"EURUSD",name:"Euro / US Dollar",exch:"CFD",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.1",color:"#0077bb",ccy:"USD"},
+{sym:"GBPUSD",name:"British Pound / USD",exch:"CFD",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.3",color:"#0077bb",ccy:"USD"},
+{sym:"USDJPY",name:"US Dollar / Yen",exch:"CFD",group:"Currencies",pip:0.01,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.1",color:"#0077bb",ccy:"JPY"},
+{sym:"AUDUSD",name:"Australian Dollar / USD",exch:"CFD",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.1",color:"#0077bb",ccy:"USD"},
+{sym:"USDCAD",name:"US Dollar / CAD",exch:"CFD",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.2",color:"#0077bb",ccy:"CAD"},
+{sym:"USDCHF",name:"US Dollar / Swiss Franc",exch:"CFD",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.2",color:"#0077bb",ccy:"CHF"},
+{sym:"NZDUSD",name:"New Zealand Dollar / USD",exch:"CFD",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.2",color:"#0077bb",ccy:"USD"},
+{sym:"EURGBP",name:"Euro / British Pound",exch:"CFD",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.2",color:"#0077bb",ccy:"GBP"},
+{sym:"EURJPY",name:"Euro / Japanese Yen",exch:"CFD",group:"Currencies",pip:0.01,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.4",color:"#0077bb",ccy:"JPY"},
+{sym:"GBPJPY",name:"GBP / Japanese Yen",exch:"CFD",group:"Currencies",pip:0.01,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.6",color:"#0077bb",ccy:"JPY"},
+{sym:"EURCAD",name:"Euro / CAD",exch:"CFD",group:"Currencies",pip:0.0001,lotSz:100000,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.5",color:"#0077bb",ccy:"CAD"},
+{sym:"XAUUSD",name:"Gold Spot / USD",exch:"CFD",group:"Metals",pip:0.01,lotSz:100,minLot:0.01,stepLot:0.01,levMax:500,spread:"0.13",color:"#F5A623",ccy:"USD"},
+{sym:"XAGUSD",name:"Silver Spot / USD",exch:"CFD",group:"Metals",pip:0.01,lotSz:5000,minLot:0.01,stepLot:0.01,levMax:200,spread:"1.5",color:"#888",ccy:"USD"},
+{sym:"XCUUSD",name:"Copper / USD",exch:"CFD",group:"Metals",pip:0.0001,lotSz:25000,minLot:0.01,stepLot:0.01,levMax:50,spread:"0.5",color:"#CD7F32",ccy:"USD"},
+{sym:"BTC/USD",name:"Bitcoin / USD",exch:"CFD",group:"Crypto Indices",pip:1,lotSz:1,minLot:0.01,stepLot:0.01,levMax:2,spread:"50",color:"#F7931A",ccy:"USD"},
+{sym:"ETH/USD",name:"Ethereum / USD",exch:"CFD",group:"Crypto Indices",pip:0.01,lotSz:1,minLot:0.01,stepLot:0.01,levMax:2,spread:"2",color:"#627EEA",ccy:"USD"},
+{sym:"SOL/USD",name:"Solana / USD",exch:"CFD",group:"Crypto Indices",pip:0.01,lotSz:1,minLot:0.01,stepLot:0.01,levMax:2,spread:"0.5",color:"#9945FF",ccy:"USD"},
+{sym:"US500",name:"S&P 500 Index CFD",exch:"CFD",group:"Indices",pip:0.01,lotSz:1,minLot:0.1,stepLot:0.1,levMax:200,spread:"0.4",color:"#4D9FFF",ccy:"USD"},
+{sym:"US30",name:"Dow Jones 30 CFD",exch:"CFD",group:"Indices",pip:1,lotSz:1,minLot:0.1,stepLot:0.1,levMax:200,spread:"2",color:"#4D9FFF",ccy:"USD"},
+{sym:"USTEC",name:"NASDAQ 100 CFD",exch:"CFD",group:"Indices",pip:0.01,lotSz:1,minLot:0.1,stepLot:0.1,levMax:200,spread:"1",color:"#4D9FFF",ccy:"USD"},
+{sym:"UK100",name:"FTSE 100 CFD",exch:"CFD",group:"Indices",pip:0.1,lotSz:1,minLot:0.1,stepLot:0.1,levMax:200,spread:"1",color:"#4D9FFF",ccy:"GBP"},
+{sym:"GER40",name:"DAX 40 CFD",exch:"CFD",group:"Indices",pip:0.1,lotSz:1,minLot:0.1,stepLot:0.1,levMax:200,spread:"1",color:"#4D9FFF",ccy:"EUR"},
+{sym:"USOIL",name:"WTI Crude Oil CFD",exch:"CFD",group:"Energies",pip:0.01,lotSz:100,minLot:0.01,stepLot:0.01,levMax:200,spread:"0.04",color:"#F5A623",ccy:"USD"},
+{sym:"UKOIL",name:"Brent Crude CFD",exch:"CFD",group:"Energies",pip:0.01,lotSz:100,minLot:0.01,stepLot:0.01,levMax:200,spread:"0.05",color:"#F5A623",ccy:"USD"},
+{sym:"NATGAS",name:"Natural Gas CFD",exch:"CFD",group:"Energies",pip:0.001,lotSz:10000,minLot:0.01,stepLot:0.01,levMax:200,spread:"0.005",color:"#aaa",ccy:"USD"},
 ];
 const MC_GROUP_LABELS={Currencies:'Forex / Devises',Metals:'Métaux','Crypto Indices':'Crypto / Indices','E-Mini Indices':'E-Mini Indices','Micro Indices':'Micro Indices',Indices:'Indices',Energies:'Énergies',Financials:'Financiers',Grains:'Grains',Meats:'Viandes',Softs:'Softs'};
 const MC_GROUP_ORDER=['Currencies','Metals','Crypto Indices','E-Mini Indices','Micro Indices','Indices','Energies','Financials','Grains','Meats','Softs'];

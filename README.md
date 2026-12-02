@@ -3,7 +3,7 @@
 Journal de trading en ligne : suivi des trades, gestion du risque (limites de perte LP1 / LP2, risque par trade PR1 / PR2),
 calculateur de position Futures et CFD, statistiques et analyses.
 
-- Adresse : https://bnvofficenetworking-png.github.io/bnv-journal/
+- Adresse : https://bnvtrader.github.io/bnv-journal/
 - Version : 2026.2 (2 décembre 2026) — voir CHANGELOG.md
 - Application en un seul fichier : index.html
 

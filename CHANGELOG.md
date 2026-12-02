@@ -1,5 +1,10 @@
 # BNV Journal de Trading — historique des versions
 
+## Version 2026.1.1 — 2 décembre 2026
+
+- Journal neutre, pour tout utilisateur : aucun courtier pré-rempli (champ « Courtier » vide au départ, chacun saisit le sien).
+- Calculateur de position : la liste des symboles CFD ne cite plus de courtier ; le calculateur reste Futures et CFD.
+
 ## Version 2026.1 — 21 novembre 2026 (version définitive 2026)
 
 ### Calculs (vérifiés à la main sur des trades d'essai et sur les 100 trades d'exemple)

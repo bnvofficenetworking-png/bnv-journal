@@ -2287,9 +2287,6 @@ style="display:inline-flex;align-items:center;justify-content:center;width:58px;
 </span>
 </div>
 <div class="cfg-row">
-<span class="cfg-lbl" style="font-size:11px;color:var(--txt3)" id="lp2-split">—</span>
-</div>
-<div class="cfg-row">
 <span class="cfg-lbl">Pertes Semaine Max</span>
 <span class="cfg-val">
 <input id="c2-week-loss-pct" type="number" value="4" min="0.1" max="50" step="0.1" class="inp-sm" onchange="recalcAll()"/>
@@ -2378,17 +2375,7 @@ style="display:inline-flex;align-items:center;justify-content:center;width:58px;
 </div>
 <div id="risk-panel-pr2" style="display:none;">
 <div class="config-card-body">
-<div class="cfg-row">
-<span class="cfg-lbl">Aujourd'hui</span>
-<span class="cfg-val"><span class="cfg-result" style="color:var(--blue);" id="c-pr2-today">—</span></span>
-</div>
-<div class="cfg-row" style="border-bottom:1px solid rgba(77,159,255,.18);padding-bottom:6px;margin-bottom:4px;">
-<span class="cfg-lbl" title="Jour 1 = Phase 1, Jour 2 = Phase 2, puis le cycle recommence. Seuls les jours avec au moins un trade comptent (hors Backtest).">Début du cycle (Jour 1)</span>
-<span class="cfg-val">
-<input id="c-phase-start" type="date" class="inp-sm" style="width:140px" onchange="saveDashboardConfig();recalcAll();updateRiskGauges()"/>
-<button type="button" onclick="bnvPR2Restart()" title="Recommencer le cycle : aujourd'hui devient le Jour 1" style="padding:3px 8px;border-radius:6px;border:1px solid var(--brd2);background:transparent;color:var(--txt2);font-size:12px;cursor:pointer;">↺ Jour 1 aujourd'hui</button>
-</span>
-</div>
+<input id="c-phase-start" type="hidden" value=""/>
 <div class="cfg-row" style="border-bottom:1px solid rgba(77,159,255,.18);padding-bottom:5px;margin-bottom:2px;">
 <span class="cfg-lbl" style="font-size:12px;text-transform:uppercase;letter-spacing:.15em;color:var(--blue);font-weight:400;">Phase 1</span>
 <span class="cfg-val">

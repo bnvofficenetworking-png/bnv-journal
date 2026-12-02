@@ -11,8 +11,8 @@
 
 ### Paramètres de Risque 2 (PR2) en deux journées
 - Jour 1 = Phase 1, Jour 2 = Phase 2, puis le cycle recommence. Seuls les jours avec au moins un trade clôturé comptent (hors Backtest).
-- LP2 « Pertes Max » et « Trades max » = budget du cycle de 2 jours ; la répartition Jour 1 / Jour 2 et le jour en cours sont affichés.
-- « Début du cycle » et bouton « ↺ Jour 1 aujourd'hui » pour recommencer le cycle.
+- LP2 « Pertes Max » et « Trades max » = budget du cycle de 2 jours.
+- Le cycle Jour 1 / Jour 2 est géré automatiquement, sans ligne en plus à l'écran (affichage sobre).
 - Jauge « Perte journalière », limites et R1 utilisent la limite du jour en cours.
 - Nombre impair de trades : le Jour 1 reçoit la moitié arrondie au-dessus (ex. 9 → 5 + 4).
 - R réalisé des anciens trades sans risque enregistré : même règle que partout (profil actif).

@@ -25,7 +25,7 @@ font-style: normal;
 from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider }
 from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
-import { getDatabase, ref, get, set, remove, update }
+import { getDatabase, ref, get, set, remove, update, onValue }
 from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import {
 getAuth,
@@ -76,8 +76,60 @@ if (shared) return 'shared/' + enc;
 const uid = _fbAuth.currentUser ? _fbAuth.currentUser.uid : 'anon';
 return 'users/' + uid + '/data/' + enc;
 }
+/* ── File d'attente des enregistrements non confirmés par le serveur ── */
+const _PEND = 'bnv_pending_sync';
+const _pendMem = {};
+let _retryT = null, _retryBusy = false;
+function _lsKey(key, shared) { return (shared ? 's_' : '') + key; }
+function _pendLoad() { try { return JSON.parse(localStorage.getItem(_PEND) || '{}') || {}; } catch(_) { return {}; } }
+function _pendSave(o) {
+try { localStorage.setItem(_PEND, JSON.stringify(o)); } catch(_) {}
+window.dispatchEvent(new CustomEvent('bnv-sync-state', { detail: { pending: Object.keys(o).length } }));
+}
+function _pendDrop(path) { const p = _pendLoad(); if (p[path]) { delete p[path]; _pendSave(p); } delete _pendMem[path]; }
+function _pendDone(path, lk, value) {
+/* On ne retire l'attente que si aucune modification plus récente n'a été faite entre-temps */
+let cur = null; try { cur = localStorage.getItem(lk); } catch(_) {}
+if (cur === null || cur === value) _pendDrop(path);
+}
+function _isDenied(e) { return String(e && (e.code || e.message) || '').toUpperCase().indexOf('PERMISSION') >= 0; }
+function _withTimeout(pr, ms) { return Promise.race([pr, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]); }
+async function _bnvRetryPending() {
+_retryT = null;
+if (_retryBusy) return; _retryBusy = true;
+try {
+const uid = _fbAuth.currentUser ? _fbAuth.currentUser.uid : null;
+const pend = _pendLoad();
+for (const path of Object.keys(pend)) {
+if (!uid || (path.indexOf('users/' + uid + '/') !== 0 && path.indexOf('shared/') !== 0)) continue;
+const it = pend[path], lk = _lsKey(it.k, it.s);
+let v = null; try { v = localStorage.getItem(lk); } catch(_) {}
+if (v === null && _pendMem.hasOwnProperty(path)) v = _pendMem[path];
+if (v === null) { _pendDrop(path); continue; }
+try { await _withTimeout(set(ref(_fbDB, path), v), 15000); _pendDone(path, lk, v); }
+catch(e) { if (_isDenied(e)) _pendDrop(path); }
+}
+} finally { _retryBusy = false; }
+if (Object.keys(_pendLoad()).length) _bnvScheduleRetry(30000);
+}
+function _bnvScheduleRetry(ms) { if (_retryT) return; _retryT = setTimeout(_bnvRetryPending, ms == null ? 30000 : ms); }
+window.addEventListener('online', function () { if (_retryT) { clearTimeout(_retryT); _retryT = null; } _bnvRetryPending(); });
+window._fbPendingCount = function () { return Object.keys(_pendLoad()).length; };
+window._fbHasPending = function (key, shared) { return !!_pendLoad()[_fbPath(key, shared)]; };
+window._fbSyncNow = function () { if (_retryT) { clearTimeout(_retryT); _retryT = null; } return _bnvRetryPending(); };
+/* Suivi en direct d'une donnée (un autre onglet ou appareil la modifie) */
+window._fbWatch = function (key, shared, cb) {
+return onValue(ref(_fbDB, _fbPath(key, shared)), function (snap) { cb(snap.exists() ? snap.val() : null); }, function () {});
+};
 window.storage = {
 get: async function(key, shared) {
+/* Une modification locale pas encore envoyée est plus récente que la copie en ligne : elle a priorité */
+const _p = _fbPath(key, shared), _pl = _pendLoad();
+if (_pl[_p]) {
+let _v = null; try { _v = localStorage.getItem(_lsKey(key, shared)); } catch(_) {}
+if (_v === null && _pendMem.hasOwnProperty(_p)) _v = _pendMem[_p];
+if (_v !== null) { _bnvScheduleRetry(0); return { key, value: _v, shared: !!shared }; }
+}
 try {
 const snap = await get(ref(_fbDB, _fbPath(key, shared)));
 if (!snap.exists()) return null;
@@ -87,19 +139,27 @@ try { const v = localStorage.getItem((shared?'s_':'')+key); return v!==null?{key
 }
 },
 set: async function(key, value, shared) {
+/* Copie locale D'ABORD + marque « en attente » : rien n'est perdu si Internet coupe ou si l'onglet se ferme */
+const path = _fbPath(key, shared), lk = _lsKey(key, shared);
+let localOk = false;
+try { localStorage.setItem(lk, value); localOk = true; } catch(_) {}
+if (!localOk) _pendMem[path] = value;
+const pend = _pendLoad(); pend[path] = { k: key, s: !!shared }; _pendSave(pend);
 try {
-await set(ref(_fbDB, _fbPath(key, shared)), value);
-try { localStorage.setItem((shared?'s_':'')+key, value); } catch(_) {}
+await _withTimeout(set(ref(_fbDB, path), value), 15000);
+_pendDone(path, lk, value);
 return { key, value, shared: !!shared };
 } catch(e) {
-try { localStorage.setItem((shared?'s_':'')+key, value); } catch(_) {}
-if (String(e && (e.code || e.message) || '').toUpperCase().indexOf('PERMISSION') >= 0)
+if (_isDenied(e)) {
+_pendDrop(path);
 window.dispatchEvent(new CustomEvent('bnv-write-denied', { detail: { key } }));
+} else _bnvScheduleRetry(30000);
 return { key, value, shared: !!shared };
 }
 },
 delete: async function(key, shared) {
 try {
+_pendDrop(_fbPath(key, shared));
 await remove(ref(_fbDB, _fbPath(key, shared)));
 try { localStorage.removeItem((shared?'s_':'')+key); } catch(_) {}
 return { key, deleted: true, shared: !!shared };
@@ -135,11 +195,14 @@ try { const snap = await get(ref(_fbDB,'users/'+uid+'/profile/displayName')); re
 };
 window._fbApi = { db: _fbDB, auth: _fbAuth, ref, get, set, remove, update, sendEmailVerification, verifyBeforeUpdateEmail, deleteUser, reload, encodeKey: _fbEncodeKey };
 onAuthStateChanged(_fbAuth, async function(user) {
+if (user) _bnvScheduleRetry(0);
 if (user && typeof window.bnvAfterAuth === 'function') await window.bnvAfterAuth(user);
 });
 window._BNVFirebaseReady = true;
 document.dispatchEvent(new Event('bnv-firebase-ready'));</script>
 <script>window._BNVFirebaseReady = window._BNVFirebaseReady || false;
+/* Texte saisi par l'utilisateur affiché sans être interprété comme du code (sécurité) */
+function bnvEsc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 window._BNVCurrentUID    = null;</script>
 <script>window._BNVCurrentUser = null; // utilisateur connecté
 const _BNV_SHARED_KEYS = [];
@@ -249,7 +312,7 @@ window.isBNVOwner = isBNVOwner;</script>
 <meta name="description" content="Journal de trading professionnel : suivi des trades, gestion du risque (limites de perte LP1 / LP2), calculateur de position Futures et CFD, statistiques et analyses.">
 <meta name="author" content="BNV">
 <meta name="application-name" content="BNV Journal de Trading">
-<meta name="version" content="2026.1.1">
+<meta name="version" content="2026.2">
 <meta name="theme-color" content="#050b18">
 <meta name="color-scheme" content="dark light">
 <meta property="og:type" content="website">
@@ -1869,7 +1932,7 @@ background:rgba(2,6,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:bl
 <div><h4>Informations légales</h4><a href="#" onclick="bnvLegalOpen('cgu');return false;">Conditions d'utilisation</a><a href="#" onclick="bnvLegalOpen('conf');return false;">Confidentialité</a><a href="#" onclick="bnvLegalOpen('mentions');return false;">Mentions légales</a><a href="#" onclick="bnvLegalOpen('risque');return false;">Avertissement sur les risques</a></div>
 </div>
 <p class="bnv-lp-warn"><b>Avertissement sur les risques :</b> le trading de produits financiers (Futures, CFD, Forex, cryptomonnaies) comporte un risque élevé de perte en capital et ne convient pas à tous. Les résultats passés ne préjugent pas des résultats futurs. BNV Journal de Trading est un outil de suivi et d'analyse : il ne fournit aucun conseil en investissement et n'exécute aucun ordre.</p>
-<p class="bnv-lp-copy">© 2026 BNV — Tous droits réservés. · Version 2026.1.1 du 2 décembre 2026</p>
+<p class="bnv-lp-copy">© 2026 BNV — Tous droits réservés. · Version 2026.2 du 2 décembre 2026</p>
 </div>
 </footer>
 </div>
@@ -2209,7 +2272,7 @@ style="display:inline-flex;align-items:center;justify-content:center;width:58px;
 <div id="loss-panel-lp2" style="display:none;">
 <div class="config-card-body" style="padding:10px 14px 14px 16px">
 <div class="cfg-row">
-<span class="cfg-lbl">Pertes Jour Max</span>
+<span class="cfg-lbl" title="Budget de perte du cycle de 2 jours : Jour 1 = Phase 1, Jour 2 = Phase 2 (voir Paramètres de Risque 2)">Pertes Max (Jour 1 + Jour 2)</span>
 <span class="cfg-val">
 <input id="c2-day-loss-pct" type="number" value="2" min="0.1" max="50" step="0.1" class="inp-sm" onchange="recalcAll()"/>
 <span class="cfg-sep">%  →</span>
@@ -2217,11 +2280,14 @@ style="display:inline-flex;align-items:center;justify-content:center;width:58px;
 </span>
 </div>
 <div class="cfg-row">
-<span class="cfg-lbl">→ Trades/jour max</span>
+<span class="cfg-lbl">→ Trades max (Jour 1 + Jour 2)</span>
 <span class="cfg-val">
 <input id="t2-max-day" type="number" value="10" min="1" max="50" class="inp-sm" style="background:var(--bg3);border:1px solid var(--brd);color:var(--txt);border-radius:4px;padding:3px 6px;font-family:var(--sans);font-size:13px" onchange="recalcAll()"/>
 <span class="cfg-sep">/ max</span>
 </span>
+</div>
+<div class="cfg-row">
+<span class="cfg-lbl" style="font-size:11px;color:var(--txt3)" id="lp2-split">—</span>
 </div>
 <div class="cfg-row">
 <span class="cfg-lbl">Pertes Semaine Max</span>
@@ -2312,6 +2378,17 @@ style="display:inline-flex;align-items:center;justify-content:center;width:58px;
 </div>
 <div id="risk-panel-pr2" style="display:none;">
 <div class="config-card-body">
+<div class="cfg-row">
+<span class="cfg-lbl">Aujourd'hui</span>
+<span class="cfg-val"><span class="cfg-result" style="color:var(--blue);" id="c-pr2-today">—</span></span>
+</div>
+<div class="cfg-row" style="border-bottom:1px solid rgba(77,159,255,.18);padding-bottom:6px;margin-bottom:4px;">
+<span class="cfg-lbl" title="Jour 1 = Phase 1, Jour 2 = Phase 2, puis le cycle recommence. Seuls les jours avec au moins un trade comptent (hors Backtest).">Début du cycle (Jour 1)</span>
+<span class="cfg-val">
+<input id="c-phase-start" type="date" class="inp-sm" style="width:140px" onchange="saveDashboardConfig();recalcAll();updateRiskGauges()"/>
+<button type="button" onclick="bnvPR2Restart()" title="Recommencer le cycle : aujourd'hui devient le Jour 1" style="padding:3px 8px;border-radius:6px;border:1px solid var(--brd2);background:transparent;color:var(--txt2);font-size:12px;cursor:pointer;">↺ Jour 1 aujourd'hui</button>
+</span>
+</div>
 <div class="cfg-row" style="border-bottom:1px solid rgba(77,159,255,.18);padding-bottom:5px;margin-bottom:2px;">
 <span class="cfg-lbl" style="font-size:12px;text-transform:uppercase;letter-spacing:.15em;color:var(--blue);font-weight:400;">Phase 1</span>
 <span class="cfg-val">
@@ -2325,7 +2402,7 @@ onblur="this.style.boxShadow='none'"/>
 </span>
 </div>
 <div class="cfg-row">
-<span class="cfg-lbl">↳ Trades initiaux</span>
+<span class="cfg-lbl">↳ Trades du Jour 1</span>
 <span class="cfg-val"><span class="cfg-result" style="color:var(--amber);" id="c-dyn-trades1">5 trades</span></span>
 </div>
 <div class="cfg-row">
@@ -2333,7 +2410,7 @@ onblur="this.style.boxShadow='none'"/>
 <span class="cfg-val"><span id="c-dyn-r1-pct" title="% du capital opérationnel" style="display:inline-flex;align-items:center;justify-content:center;min-width:58px;background:var(--bg3);border:1px solid var(--brd2);color:var(--txt);font-size:12px;font-family:var(--sans);border-radius:6px;padding:3px 8px;">—</span><span class="cfg-sep">%  →</span><span class="cfg-result" style="color:var(--amber);" id="c-dyn-r1-phase">$250,00</span></span>
 </div>
 <div class="cfg-row">
-<span class="cfg-lbl">↳ Perte accumulée max</span>
+<span class="cfg-lbl">↳ Perte max du Jour 1</span>
 <span class="cfg-val"><span class="cfg-result" style="color:var(--bear);" id="c-dyn-loss1">$1 250,00</span></span>
 </div>
 <div style="border-top:.5px solid rgba(77,159,255,.15);margin:6px 0;"></div>
@@ -2346,15 +2423,15 @@ style="display:inline-flex;align-items:center;justify-content:center;width:80px;
 </span>
 </div>
 <div class="cfg-row">
-<span class="cfg-lbl">↳ Trades restants</span>
+<span class="cfg-lbl">↳ Trades du Jour 2</span>
 <span class="cfg-val"><span class="cfg-result" style="color:var(--txt2);" id="c-dyn-trades2">5 trades</span></span>
 </div>
 <div class="cfg-row">
-<span class="cfg-lbl">↳ Perte restante</span>
+<span class="cfg-lbl">↳ Perte max du Jour 2</span>
 <span class="cfg-val"><span class="cfg-result" style="color:var(--bear);" id="c-dyn-loss2">$750,00</span></span>
 </div>
 <div class="cfg-row">
-<span class="cfg-lbl">↳ Nouveau risque/trade (R1)</span>
+<span class="cfg-lbl">↳ Risque/trade (R1)</span>
 <span class="cfg-val"><span id="c-dyn-r2-pct" title="% du capital opérationnel" style="display:inline-flex;align-items:center;justify-content:center;min-width:58px;background:var(--bg3);border:1px solid var(--brd2);color:var(--txt);font-size:12px;font-family:var(--sans);border-radius:6px;padding:3px 8px;">—</span><span class="cfg-sep">%  →</span><span class="cfg-result" style="color:var(--bull);" id="c-dyn-r2">$150,00</span></span>
 </div>
 </div>
@@ -4318,17 +4395,49 @@ function bnvPerteDuJour() {
   return (trades || []).filter(t => (!t.type || t.type === 'Trade') && t.compte !== 'Backtest' && (t.pnl || 0) < 0 &&
     (t.closeDt ? t.closeDt.split('T')[0] : (t.date || '')) === today).reduce((s, t) => s + Math.abs(t.pnl), 0);
 }
+// PR2 en DEUX JOURNÉES (choix du 02/12/2026) : Jour 1 = Phase 1, Jour 2 = Phase 2, puis le cycle recommence.
+// Budget du cycle = « Pertes Max » LP2 ; Phase 1 = % saisi, Phase 2 = le reste ; trades : Jour 1 = moitié arrondie au-dessus.
+// Seuls les jours avec au moins un trade clôturé comptent (hors Backtest et trades d'exemple), depuis « Début du cycle » si rempli.
+function bnvPR2Jour() {
+  const v = id => parseFloat((document.getElementById(id) || {}).value);
+  const cap  = (v('c-capital') || 10000) + (v('c-deposit') || 0) - (v('c-withdrawal') || 0);
+  const oper = cap * (v('c-oper-pct') || 10) / 100;
+  const budget = oper * (v('c2-day-loss-pct') || 2) / 100;
+  const nTot = Math.max(1, parseInt((document.getElementById('t2-max-day') || {}).value) || 10);
+  let p1 = v('c-phase1-pct'); if (!(p1 > 0 && p1 < 100)) p1 = 62.5;
+  const n1 = Math.ceil(nTot / 2), n2 = nTot - n1;
+  const loss1 = budget * p1 / 100, loss2 = budget - loss1;
+  const today = (typeof bnvToday === 'function') ? bnvToday() : new Date().toISOString().slice(0, 10);
+  const start = (document.getElementById('c-phase-start') || {}).value || '';
+  const jours = new Set();
+  (typeof trades !== 'undefined' && Array.isArray(trades) ? trades : []).forEach(t => {
+    if ((t.type && t.type !== 'Trade') || t.compte === 'Backtest' || t.exemple) return;
+    const d = t.closeDt ? t.closeDt.split('T')[0] : (t.date || '');
+    if (d && d < today && (!start || d >= start)) jours.add(d);
+  });
+  const jour = (jours.size % 2 === 0) ? 1 : 2;
+  const r1a = n1 > 0 ? loss1 / n1 : 0, r1b = n2 > 0 ? loss2 / n2 : 0;
+  return { oper, budget, nTot, n1, n2, loss1, loss2, p1, jour, start, r1a, r1b,
+    limite: jour === 1 ? loss1 : loss2, maxTrades: jour === 1 ? n1 : n2, r1: jour === 1 ? r1a : r1b };
+}
+window.bnvPR2Restart = function () {
+  const el = document.getElementById('c-phase-start'); if (!el) return;
+  el.value = (typeof bnvToday === 'function') ? bnvToday() : new Date().toISOString().slice(0, 10);
+  if (typeof saveDashboardConfig === 'function') saveDashboardConfig();
+  if (typeof recalcAll === 'function') recalcAll();
+  if (typeof updateRiskGauges === 'function') updateRiskGauges();
+};
 function bnvR1Actif(perteJour) {
   const v = id => parseFloat((document.getElementById(id) || {}).value);
   const cap  = (v('c-capital') || 10000) + (v('c-deposit') || 0) - (v('c-withdrawal') || 0);
   const oper = cap * (v('c-oper-pct') || 10) / 100;
   if (window.activeLossProfile !== 'LP2') return oper * (v('c-risk-pct') || 0.4) / 100;
-  const jour = oper * (v('c2-day-loss-pct') || 2) / 100;
-  const half = Math.floor((parseInt((document.getElementById('t2-max-day') || {}).value) || 10) / 2);
-  if (half <= 0) return 0;
-  const p1 = v('c-phase1-pct') || 62.5;
-  const perte1 = jour * p1 / 100;
-  return ((perteJour || 0) >= perte1 - 0.005 ? (jour - perte1) : perte1) / half;
+  return bnvPR2Jour().r1;   // R1 de la phase du jour (Jour 1 ou Jour 2)
+}
+// R de référence stable pour les anciens trades sans risque enregistré : PR1, ou Phase 1 de PR2 (comme avant).
+function bnvR1Base() {
+  if (window.activeLossProfile !== 'LP2') return bnvR1Actif(0);
+  return bnvPR2Jour().r1a;
 }
 
 function syncRRAfterManual(val) {
@@ -4458,13 +4567,17 @@ const lp2MonthEl = document.getElementById('lp2-month');
 if (lp2DayEl)   lp2DayEl.textContent   = fmtMoneyInt(dayLoss2);
 if (lp2WeekEl)  lp2WeekEl.textContent  = fmtMoneyInt(weekLoss2);
 if (lp2MonthEl) lp2MonthEl.textContent = fmtMoneyInt(monthLoss2);
-const half2set  = Math.floor(maxDayTrades2 / 2);
-const half1_pr2 = half2set;
-const half2_pr2 = half2set;
-const dynLoss1_pr2   = dayLoss2 * (phase1Pct / 100);
-const dynLoss2_pr2   = dayLoss2 * (phase2Pct / 100);
-const dynR1phase_pr2 = half1_pr2 > 0 ? dynLoss1_pr2 / half1_pr2 : 0;
-const dynR2_pr2      = half2_pr2 > 0 ? dynLoss2_pr2 / half2_pr2 : 0;
+const _pr2 = bnvPR2Jour();   // une seule règle pour l'affichage, le R1, les jauges et les limites
+const half1_pr2 = _pr2.n1;
+const half2_pr2 = _pr2.n2;
+const dynLoss1_pr2   = _pr2.loss1;
+const dynLoss2_pr2   = _pr2.loss2;
+const dynR1phase_pr2 = _pr2.r1a;
+const dynR2_pr2      = _pr2.r1b;
+const _elToday = document.getElementById('c-pr2-today');
+if (_elToday) _elToday.textContent = 'Jour ' + _pr2.jour + ' · Phase ' + _pr2.jour + ' → ' + fmtMoney(_pr2.limite) + ' · ' + _pr2.maxTrades + ' trades';
+const _elSplit = document.getElementById('lp2-split');
+if (_elSplit) _elSplit.textContent = 'Jour 1 : ' + fmtMoney(_pr2.loss1) + ' · ' + _pr2.n1 + ' trades  |  Jour 2 : ' + fmtMoney(_pr2.loss2) + ' · ' + _pr2.n2 + ' trades  |  Aujourd\'hui : Jour ' + _pr2.jour;
 if (el1)  el1.textContent  = half1_pr2 + ' trades';
 if (el1b) el1b.textContent = fmtMoney(dynR1phase_pr2);
 if (el2)  el2.textContent  = fmtMoney(dynLoss1_pr2);
@@ -4603,24 +4716,25 @@ const dirBadge = t.dir === 'LONG'
 : '<span class="dir-badge short-b">SHORT</span>';
 const openDate  = t.openDt  ? t.openDt.replace('T',' ').slice(0,16) : '—';
 const closeDate = t.closeDt ? t.closeDt.replace('T',' ').slice(0,16) : '—';
-const sigLabel = t.signal || '';
+const sigLabel = bnvEsc(t.signal || '');
 const sigChip = sigLabel
 ? `<button class="chip-btn chip-signal" onclick="openSignalModal(${t.id})">⚡ ${sigLabel}</button>`
 : `<button class="chip-btn chip-empty" onclick="openSignalModal(${t.id})">—</button>`;
 const rawNoteLabel = t.noteTitle || '';
-const noteLabel = rawNoteLabel;
+const noteLabel = bnvEsc(rawNoteLabel);
 const hasNote = !!(t.noteTitle || t.note || (t.noteLinks && t.noteLinks.length));
 const noteChip = hasNote
-? `<button class="chip-btn chip-note" onclick="openNoteModal(${t.id})" title="${(t.noteTitle||'').replace(/"/g,'&quot;')}">📝 ${noteLabel || 'Note'}</button>`
+? `<button class="chip-btn chip-note" onclick="openNoteModal(${t.id})" title="${bnvEsc(t.noteTitle||'')}">📝 ${noteLabel || 'Note'}</button>`
 : `<button class="chip-btn chip-empty" onclick="openNoteModal(${t.id})">—</button>`;
 let rrAfterStr, rrAfterCol;
 if (t.rrAfter && t.rrAfter.trim() !== '') {
-rrAfterStr = t.rrAfter;
+rrAfterStr = bnvEsc(t.rrAfter);
 const rrAfterNum = parseFloat(t.rrAfter.replace('1:',''));
 rrAfterCol = !isNaN(rrAfterNum) ? (rrAfterNum >= 0 ? 'var(--bull)' : 'var(--bear)') : 'var(--txt3)';
 } else {
 const riskDolRow = (() => {
 if (t.riskDol && t.riskDol > 0) return t.riskDol;
+if (typeof window.bnvRiskOf === 'function') return window.bnvRiskOf(t);
 const cap     = parseFloat(document.getElementById('c-capital').value) || 100000;
 const operPct = parseFloat(document.getElementById('c-oper-pct')?.value) || 10;
 const riskPct = parseFloat(document.getElementById('c-risk-pct').value) || 0.4;
@@ -4632,21 +4746,21 @@ rrAfterCol = !isNaN(rrAfterNum) ? (rrAfterNum >= 0 ? 'var(--bull)' : 'var(--bear
 }
 const pnlColor   = t.pnl > 0 ? 'var(--bull)' : t.pnl < 0 ? 'var(--bear)' : 'var(--txt3)';
 const pnlDisplay = t.pnl !== 0 ? (t.pnl > 0 ? '+' : '') + t.pnl.toFixed(2) : '';
-return `<tr data-pnl="${t.pnl||0}" data-conf="${t.conforme||''}">
+return `<tr data-pnl="${t.pnl||0}" data-conf="${bnvEsc(t.conforme||'')}">
 <td class="mono">${i+1}</td>
 <td class="mono">${openDate}</td>
 <td>${dirBadge}</td>
-<td>${t.asset||'—'}</td>
+<td>${t.asset ? bnvEsc(t.asset) : '—'}</td>
 <td>${typeof bnvProcChip==="function"?bnvProcChip(t):""}</td>
-<td class="mono">${t.vol||'—'}</td>
-<td class="mono">${t.openPx||'—'}</td>
+<td class="mono">${bnvEsc(t.vol||'—')}</td>
+<td class="mono">${bnvEsc(t.openPx||'—')}</td>
 <td>${sigChip}</td>
-<td class="mono">${t.sl||'—'}</td>
-<td class="mono">${t.tp||'—'}</td>
-<td class="mono">${t.rr||'—'}</td>
+<td class="mono">${bnvEsc(t.sl||'—')}</td>
+<td class="mono">${bnvEsc(t.tp||'—')}</td>
+<td class="mono">${bnvEsc(t.rr||'—')}</td>
 <td class="mono">${closeDate}</td>
-<td class="mono">${t.closePx||'—'}</td>
-<td class="mono">${t.hold||'—'}</td>
+<td class="mono">${bnvEsc(t.closePx||'—')}</td>
+<td class="mono">${bnvEsc(t.hold||'—')}</td>
 <td class="mono rr-after-cell" style="color:${rrAfterCol};font-weight:400">${rrAfterStr}</td>
 <td style="padding:3px 6px">
 <input class="inline-pnl"
@@ -4902,10 +5016,13 @@ const monthLossPct = parseFloat(document.getElementById('c'+_sfx+'-month-loss-pc
 const ddPctVal   = parseFloat(document.getElementById('c-dd-pct-input')?.value) || 10;
 const capital    = capBase + deposit - withdraw;
 const oper       = capital * operPct / 100;
-const dayLimit   = oper * dayLossPct / 100;
+const _pr2g      = (_profile === 'LP2' && typeof bnvPR2Jour === 'function') ? bnvPR2Jour() : null;
+const dayLimit   = _pr2g ? _pr2g.limite : oper * dayLossPct / 100;   // LP2 : limite du Jour 1 ou du Jour 2
 const weekLimit  = oper * weekLossPct / 100;
 const monthLimit = oper * monthLossPct / 100;
 const ddLimit    = Math.round(oper * ddPctVal / 100);
+const _rgDayTitle = document.querySelector('#rg-day .risk-title');
+if (_rgDayTitle) _rgDayTitle.textContent = _pr2g ? '🗓 Perte Journalière · Jour ' + _pr2g.jour + ' (Phase ' + _pr2g.jour + ')' : '🗓 Perte Journalière';
 const today      = bnvToday();
 const monthStart = today.slice(0,7);
 const weekStart  = getMonday();
@@ -4945,7 +5062,7 @@ document.getElementById('rg-dd-limit').textContent    = fmtMoneyInt(ddLimit);
 const elDDPct=document.getElementById('rg-dd-pct-disp');
 if(elDDPct && ddLimit>0){ const p=(drawdown/ddLimit*100).toFixed(1); elDDPct.textContent=p+'% atteint'; elDDPct.style.color=drawdown>=ddLimit*0.8?'var(--bear)':drawdown>=ddLimit*0.5?'var(--amber)':'var(--txt2)'; }
 else if(elDDPct){ elDDPct.textContent='—'; elDDPct.style.color='var(--txt3)'; }
-const maxDay   = parseInt(document.getElementById('t'+_sfx+'-max-day')?.value)   || 10;
+const maxDay   = _pr2g ? _pr2g.maxTrades : (parseInt(document.getElementById('t'+_sfx+'-max-day')?.value)   || 10);
 const maxWeek  = parseInt(document.getElementById('t'+_sfx+'-max-week')?.value)  || 20;
 const maxMonth = parseInt(document.getElementById('t'+_sfx+'-max-month')?.value) || 50;
 const tdDay   = tradesDay.filter(t=>(t.pnl||0)<0).length;
@@ -5182,7 +5299,7 @@ function saveDashboardConfig() {
 const ids = ['c-capital','c-oper-pct','c-risk-pct','c-reward','c-sl-avg','c-obj-pct','c-tf',
 'c-cs-theo','c-stopout-pct-input','c-dd-pct-input','c-day-loss-pct','c-week-loss-pct',
 'c-month-loss-pct','t-max-day','t-max-week','t-max-month','c-levier','c-devise',
-'c-deposit','c-withdrawal','c-type','c-phase1-pct',
+'c-deposit','c-withdrawal','c-type','c-phase1-pct','c-phase-start',
 'c2-day-loss-pct','c2-week-loss-pct','c2-month-loss-pct','t2-max-day','t2-max-week','t2-max-month'];
 const cfg = {};
 ids.forEach(id => { const el = document.getElementById(id); if(el) cfg[id] = el.value; });
@@ -5337,7 +5454,7 @@ const sorted = Object.entries(assetMap).sort((a,b)=>b[1].total-a[1].total).slice
 container.innerHTML = sorted.map(([name,{wins,total,dec}],i)=>{ const wr = dec>0?Math.round(wins/dec*100):0;
 const col = wr>=60?'var(--bull)':wr>=50?'var(--amber)':'var(--bear)';
 return `<div class="wr-bar-item">
-<div class="wr-bar-label"><span class="wr-bar-name">${name}</span><span style="font-family:var(--sans);font-weight:400;color:${col}">${wr}%</span></div>
+<div class="wr-bar-label"><span class="wr-bar-name">${bnvEsc(name)}</span><span style="font-family:var(--sans);font-weight:400;color:${col}">${wr}%</span></div>
 <div class="wr-bar-bg"><div class="wr-bar-fill" style="width:${wr}%;background:${col}"></div></div>
 </div>`;
 }).join('');
@@ -5596,13 +5713,13 @@ tbody.innerHTML=tList.map(t=>{
 const pClass=t.pnl>0?'style="color:var(--bull);font-weight:400"':t.pnl<0?'style="color:var(--bear);font-weight:400"':'';
 const dir=t.dir==='LONG'?'<span class="tag-long">LONG</span>':'<span class="tag-short">SHORT</span>';
 return `<tr>
-<td>${t.asset||'—'}</td>
+<td>${t.asset ? bnvEsc(t.asset) : '—'}</td>
 <td>${dir}</td>
 <td class="mono">${(bnvCloseDay(t)||'—').slice(0,10)}</td>
-<td style="font-size:12px;color:var(--amber)">${t.signal||'—'}</td>
-<td class="mono">${t.sl||'—'}</td>
-<td class="mono">${t.tp||'—'}</td>
-<td class="mono">${t.hold||'—'}</td>
+<td style="font-size:12px;color:var(--amber)">${t.signal ? bnvEsc(t.signal) : '—'}</td>
+<td class="mono">${bnvEsc(t.sl||'—')}</td>
+<td class="mono">${bnvEsc(t.tp||'—')}</td>
+<td class="mono">${bnvEsc(t.hold||'—')}</td>
 <td class="mono right" ${pClass}>${t.pnl!==0?(t.pnl>0?'+':'')+'$'+t.pnl.toFixed(2):'—'}</td>
 </tr>`;
 }).join('');
@@ -5747,7 +5864,7 @@ const eqSel = document.getElementById('az-equity-selector');
 if (eqSel) {
 if (!_azEquityActive || !assetStats.find(a => a.name === _azEquityActive)) _azEquityActive = assetStats[0].name;
 eqSel.innerHTML = assetStats.map(a =>
-`<button class="metric-filter-btn${a.name === _azEquityActive ? ' on' : ''}" onclick="selectAZEquity('${a.name}',this)">${extractAsset(a.name)}</button>`
+`<button class="metric-filter-btn${a.name === _azEquityActive ? ' on' : ''}" onclick="selectAZEquity(${bnvEsc(JSON.stringify(String(a.name)))},this)">${bnvEsc(extractAsset(a.name))}</button>`
 ).join('');
 }
 _renderAZEquity(assetStats);
@@ -5759,7 +5876,7 @@ const pfCol = a.pf >= 2 ? 'var(--bull)' : a.pf >= 1 ? 'var(--amber)' : 'var(--be
 const wrCol = a.wr >= 60 ? 'var(--bull)' : a.wr >= 50 ? 'var(--amber)' : 'var(--bear)';
 const ddCol = a.maxDD > 200 ? 'var(--bear)' : a.maxDD > 50 ? 'var(--amber)' : 'var(--txt2)';
 return `<tr>
-<td><div class="asset-chip"><div class="asset-dot" style="background:${a.color}"></div>${a.name}</div></td>
+<td><div class="asset-chip"><div class="asset-dot" style="background:${a.color}"></div>${bnvEsc(a.name)}</div></td>
 <td class="mono center">${a.n}</td>
 <td class="mono center" style="color:${wrCol}">${a.wr}%</td>
 <td class="mono center" style="color:var(--bull)">+$${a.avgGain.toFixed(2)}</td>
@@ -8263,7 +8380,7 @@ function instr(a) { return (typeof extractAsset === 'function') ? extractAsset(a
 function operCap() {
 return (num('c-capital', 25000) + num('c-deposit', 0) - num('c-withdrawal', 0)) * num('c-oper-pct', 10) / 100;
 }
-function riskUnit() { return (typeof bnvR1Actif === 'function') ? bnvR1Actif(0) : operCap() * num('c-risk-pct', 1) / 100; }
+function riskUnit() { return (typeof bnvR1Base === 'function') ? bnvR1Base() : operCap() * num('c-risk-pct', 1) / 100; }
 window.bnvRiskOf = function (t) { return (t.riskDol > 0) ? t.riskDol : riskUnit() * ((typeof bnvScenFactor === 'function') ? bnvScenFactor(t.scen || 'A') : 1); };
 window.bnvROf = function (t) { var r = bnvRiskOf(t); return r > 0 ? (t.pnl || 0) / r : 0; };
 function isTrade(t) { return !t.type || t.type === 'Trade'; }
@@ -8314,7 +8431,8 @@ var losers = T().filter(function (t) { return isTrade(t) && t.compte !== 'Backte
 function agg(f) { var l = losers.filter(f); return { loss: l.reduce(function (s, t) { return s + Math.abs(t.pnl); }, 0), n: l.length }; }
 var sx = window.activeLossProfile === 'LP2' ? '2' : '';   // profil actif LP1 / LP2
 var P = [
-{ k: 'journalière', a: agg(function (t) { return realDate(t) === today; }), lim: oper * num('c' + sx + '-day-loss-pct', 2) / 100, max: num('t' + sx + '-max-day', 2) },
+(function () { var g = (sx === '2' && typeof bnvPR2Jour === 'function') ? bnvPR2Jour() : null;   // LP2 : Jour 1 / Jour 2
+  return { k: g ? 'journalière (Jour ' + g.jour + ')' : 'journalière', a: agg(function (t) { return realDate(t) === today; }), lim: g ? g.limite : oper * num('c' + sx + '-day-loss-pct', 2) / 100, max: g ? g.maxTrades : num('t' + sx + '-max-day', 2) }; })(),
 { k: 'hebdomadaire', a: agg(function (t) { return realDate(t) >= monday; }), lim: oper * num('c' + sx + '-week-loss-pct', 4) / 100, max: num('t' + sx + '-max-week', 4) },
 { k: 'mensuelle', a: agg(function (t) { return realDate(t).slice(0, 7) === month; }), lim: oper * num('c' + sx + '-month-loss-pct', 10) / 100, max: num('t' + sx + '-max-month', 10) }
 ];
@@ -9389,9 +9507,11 @@ await bnvLoadUserData(username);
 var l = $('bnv-restore-loader'); if (l) l.remove();
 if (typeof enterApp === 'function') enterApp(username);
 adminTabUI();
+if (typeof window.bnvWatchTrades === 'function') window.bnvWatchTrades();
 };
 var _lo = window.doLogout;
 if (typeof _lo === 'function') window.doLogout = async function () {
+if (window._bnvTradesUnsub) { try { window._bnvTradesUnsub(); } catch (e) {} window._bnvTradesUnsub = null; }
 var r = await _lo.apply(this, arguments);
 if (!window._BNVCurrentUser) { window._BNVIsAdmin = false; adminTabUI(); bnvGateHide(); }
 return r;
@@ -9642,5 +9762,62 @@ C='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M
 ['login-password','reg-password','reg-password2'].forEach(function(id){var i=document.getElementById(id);if(!i||!i.parentNode)return;var f=i.parentNode;f.classList.add('bnv-pw-field');
 var b=document.createElement('button');b.type='button';b.className='bnv-pw-eye';b.innerHTML=O;b.setAttribute('aria-label','Afficher le mot de passe');b.title='Afficher le mot de passe';
 b.addEventListener('click',function(){var v=i.type==='password';i.type=v?'text':'password';b.innerHTML=v?C:O;var t=v?'Masquer le mot de passe':'Afficher le mot de passe';b.setAttribute('aria-label',t);b.title=t;i.focus();});f.appendChild(b);});})();</script>
+<script id="bnv-sync-js">/* ══ Fiabilité des enregistrements (version 2026.2) ══
+   1. Indicateur : enregistrements pas encore confirmés par le serveur (coupure Internet…), renvoyés automatiquement.
+   2. Deux onglets ou deux appareils : la liste des trades se met à jour toute seule quand l'autre la modifie. */
+(function () {
+var pill = null, okTimer = null, lastPending = 0;
+function ensurePill() {
+if (pill) return pill;
+pill = document.createElement('div'); pill.id = 'bnv-sync-pill';
+pill.setAttribute('role', 'status');
+pill.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:9999;display:none;padding:7px 12px;border-radius:8px;font:13px var(--sans,system-ui);box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;max-width:calc(100vw - 28px)';
+pill.title = 'Cliquer pour renvoyer maintenant';
+pill.addEventListener('click', function () { if (typeof window._fbSyncNow === 'function') window._fbSyncNow(); });
+document.body.appendChild(pill); return pill;
+}
+function show(n) {
+var el = ensurePill();
+if (okTimer) { clearTimeout(okTimer); okTimer = null; }
+if (n > 0) {
+el.style.display = 'block'; el.style.background = 'rgba(245,166,35,.95)'; el.style.color = '#1a1a1a';
+el.textContent = '⏳ ' + n + ' enregistrement' + (n > 1 ? 's' : '') + ' en attente d\'envoi — gardez cette page ouverte';
+} else if (lastPending > 0) {
+el.style.display = 'block'; el.style.background = 'rgba(46,204,113,.95)'; el.style.color = '#0d2416';
+el.textContent = '✓ Tout est enregistré en ligne';
+okTimer = setTimeout(function () { el.style.display = 'none'; }, 3000);
+}
+lastPending = n;
+}
+window.addEventListener('bnv-sync-state', function (e) {
+var n = (e && e.detail && e.detail.pending) || 0;
+if (n > 0) setTimeout(function () { show(typeof window._fbPendingCount === 'function' ? window._fbPendingCount() : n); }, 1500);   /* évite un clignotement à chaque enregistrement normal */
+else show(0);
+});
+window.addEventListener('beforeunload', function (e) {
+if (typeof window._fbPendingCount === 'function' && window._fbPendingCount() > 0) { e.preventDefault(); e.returnValue = ''; }
+});
+window.addEventListener('offline', function () { if (typeof showToast === 'function') showToast('📴 Connexion Internet perdue : vos saisies sont gardées sur cet appareil et seront envoyées au retour de la connexion.', 'warning'); });
+window.bnvWatchTrades = function () {
+if (window._bnvTradesUnsub) { try { window._bnvTradesUnsub(); } catch (e) {} window._bnvTradesUnsub = null; }
+if (typeof window._fbWatch !== 'function' || typeof _bnvKey !== 'function') return;
+var sk = _bnvSafeKey(_bnvKey('bnv-trades'));
+window._bnvTradesUnsub = window._fbWatch(sk, false, function (val) {
+if (typeof val !== 'string' || val === window._BNVCache['bnv-trades']) return;
+if (typeof window._fbHasPending === 'function' && window._fbHasPending(sk, false)) return;   /* nos modifications pas encore envoyées ont priorité */
+var arr; try { arr = JSON.parse(val); } catch (e) { return; }
+if (!Array.isArray(arr)) return;
+window._BNVCache['bnv-trades'] = val;
+try { localStorage.setItem(sk, val); } catch (e) {}
+trades = arr.map(function (t) { if (!t.date && t.openDt) t.date = t.openDt.split('T')[0]; return t; });
+try { if (typeof renderTable === 'function') renderTable(); } catch (e) {}
+try { if (typeof updateKPIs === 'function') updateKPIs(); } catch (e) {}
+try { if (typeof recalcAll === 'function') recalcAll(); } catch (e) {}
+try { if (typeof window.bnvRefreshAll === 'function') window.bnvRefreshAll({ skipSave: true }); } catch (e) {}
+if (typeof showToast === 'function') showToast('🔄 Trades mis à jour depuis un autre onglet ou appareil.');
+});
+};
+})();
+</script>
 </body>
 </html>

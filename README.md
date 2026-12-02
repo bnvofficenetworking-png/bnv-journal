@@ -4,7 +4,7 @@ Journal de trading en ligne : suivi des trades, gestion du risque (limites de pe
 calculateur de position Futures et CFD, statistiques et analyses.
 
 - Adresse : https://bnvofficenetworking-png.github.io/bnv-journal/
-- Version : 2026.1 (21 novembre 2026) — voir CHANGELOG.md
+- Version : 2026.2 (2 décembre 2026) — voir CHANGELOG.md
 - Application en un seul fichier : index.html
 
 © 2026 BNV (Antananarivo, Madagascar) — Tous droits réservés. Outil de suivi : aucun conseil en investissement.

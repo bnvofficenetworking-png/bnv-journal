@@ -4513,9 +4513,8 @@ const soVal = Math.round(oper * stopOutPct / 100);
 const ddVal = Math.round(oper * ddPctVal / 100);
 const units = Math.round(oper * levier);
 const maxDayTrades = parseInt(document.getElementById('t-max-day')?.value) || 10;
-const half = Math.floor(maxDayTrades / 2);
-const half1 = half;   // Phase 1 : trades initiaux
-const half2 = half;   // Phase 2 : trades restants
+const half1 = Math.ceil(maxDayTrades / 2);   // Phase 1 : moitié arrondie au-dessus (9 → 5)
+const half2 = maxDayTrades - half1;          // Phase 2 : le reste (9 → 4)
 const phase1Pct = parseFloat(document.getElementById('c-phase1-pct')?.value) || 62.5;
 const phase2Pct = 100 - phase1Pct;
 const ph2disp = document.getElementById('c-phase2-pct-display');
@@ -4667,7 +4666,7 @@ if (val !== 0 && !trade.closeDt) {
 trade.closeDt = bnvLocalISO();
 if (trade.openDt && typeof formatHolding === 'function') trade.hold = formatHolding(bnvWallToDate(trade.closeDt) - bnvWallToDate(trade.openDt));
 }
-const cap     = parseFloat(document.getElementById('c-capital').value) || 100000;
+const cap     = parseFloat(document.getElementById('c-capital').value) || 10000;
 const operPct = parseFloat(document.getElementById('c-oper-pct')?.value) || 10;
 const riskPct = parseFloat(document.getElementById('c-risk-pct').value) || 0.4;
 const riskDol = (typeof bnvRiskOf === 'function') ? bnvRiskOf(trade) : ((trade.riskDol && trade.riskDol > 0) ? trade.riskDol : (cap * operPct / 100) * riskPct / 100);
@@ -4722,7 +4721,7 @@ rrAfterCol = !isNaN(rrAfterNum) ? (rrAfterNum >= 0 ? 'var(--bull)' : 'var(--bear
 const riskDolRow = (() => {
 if (t.riskDol && t.riskDol > 0) return t.riskDol;
 if (typeof window.bnvRiskOf === 'function') return window.bnvRiskOf(t);
-const cap     = parseFloat(document.getElementById('c-capital').value) || 100000;
+const cap     = parseFloat(document.getElementById('c-capital').value) || 10000;
 const operPct = parseFloat(document.getElementById('c-oper-pct')?.value) || 10;
 const riskPct = parseFloat(document.getElementById('c-risk-pct').value) || 0.4;
 return (cap * operPct / 100) * riskPct / 100;

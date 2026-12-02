@@ -3580,7 +3580,7 @@ sub.textContent = label;
 function mcM(n,d=2){return '$'+Number(n).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}).replace(',','.');}
 function mcN(n,d=2){return Number(n).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}).replace(',','.');}
 function mcEl(id){return document.getElementById(id);}
-function mcCapTotal(){var v=function(id){var e=document.getElementById(id);return e?(parseFloat(e.value)||0):0;};return (v('c-capital')||10000)+v('c-deposit')-v('c-withdrawal');}   // même capital total que le Dashboard
+function mcCapTotal(){return bnvCapitaux().cap;}   // même capital total que le Dashboard
 function mcGetCap(){return parseFloat(mcEl('mc-cap').value)||mcCapTotal();}
 function mcGetOperPct(){var el=document.getElementById('c-oper-pct');return el?(parseFloat(el.value)||10):10;}
 function mcGetDpct(){return parseFloat(mcEl('mc-dpct').value)||1.2;}
@@ -4385,10 +4385,16 @@ function bnvPerteDuJour() {
 // PR2 en DEUX JOURNÉES (choix du 02/12/2026) : Jour 1 = Phase 1, Jour 2 = Phase 2, puis le cycle recommence.
 // Budget du cycle = « Pertes Max » LP2 ; Phase 1 = % saisi, Phase 2 = le reste ; trades : Jour 1 = moitié arrondie au-dessus.
 // Seuls les jours avec au moins un trade clôturé comptent (hors Backtest et trades d'exemple), depuis « Début du cycle » si rempli.
+/* Capital : une seule règle pour tout le Journal (capital vide → 10 000 $, % opérationnel vide → 10 %) */
+function bnvCapitaux() {
+  const v = id => parseFloat((document.getElementById(id) || {}).value);
+  const base = v('c-capital') || 10000, dep = v('c-deposit') || 0, wd = v('c-withdrawal') || 0, pct = v('c-oper-pct') || 10;
+  const cap = base + dep - wd;
+  return { base, dep, wd, pct, cap, oper: cap * pct / 100 };
+}
 function bnvPR2Jour() {
   const v = id => parseFloat((document.getElementById(id) || {}).value);
-  const cap  = (v('c-capital') || 10000) + (v('c-deposit') || 0) - (v('c-withdrawal') || 0);
-  const oper = cap * (v('c-oper-pct') || 10) / 100;
+  const oper = bnvCapitaux().oper;
   const budget = oper * (v('c2-day-loss-pct') || 2) / 100;
   const nTot = Math.max(1, parseInt((document.getElementById('t2-max-day') || {}).value) || 10);
   let p1 = v('c-phase1-pct'); if (!(p1 > 0 && p1 < 100)) p1 = 62.5;
@@ -4416,8 +4422,7 @@ window.bnvPR2Restart = function () {
 };
 function bnvR1Actif(perteJour) {
   const v = id => parseFloat((document.getElementById(id) || {}).value);
-  const cap  = (v('c-capital') || 10000) + (v('c-deposit') || 0) - (v('c-withdrawal') || 0);
-  const oper = cap * (v('c-oper-pct') || 10) / 100;
+  const oper = bnvCapitaux().oper;
   if (window.activeLossProfile !== 'LP2') return oper * (v('c-risk-pct') || 0.4) / 100;
   return bnvPR2Jour().r1;   // R1 de la phase du jour (Jour 1 ou Jour 2)
 }
@@ -4897,12 +4902,7 @@ maxDD
 };
 }
 function updateKPIs() {
-const capBase  = parseFloat(document.getElementById('c-capital').value) || 10000;
-const deposit  = parseFloat(document.getElementById('c-deposit')?.value) || 0;
-const withdraw = parseFloat(document.getElementById('c-withdrawal')?.value) || 0;
-const operPct  = parseFloat(document.getElementById('c-oper-pct')?.value) || 10;
-const capital  = capBase + deposit - withdraw;
-const oper     = capital * operPct / 100;
+const { base: capBase, dep: deposit, wd: withdraw, pct: operPct, cap: capital, oper } = bnvCapitaux();
 const _kList = bnvKpiTrades();   // filtre « Compte affiché »
 const _kSel = document.getElementById('k-acct-filter'); if (_kSel && _kSel.value !== bnvKpiCompte()) _kSel.value = bnvKpiCompte();
 const _kInfo = document.getElementById('k-acct-info');
@@ -7234,7 +7234,7 @@ Le <strong style="color:var(--txt)">BNV Journal de Trading</strong> est un outil
 </div>
 <div class="modal-info-pill"><span>📊</span><div><strong>Édition :</strong> Journal officiel BNV Trading</div></div>
 <div class="modal-info-pill"><span>👤</span><div><strong>Développé par :</strong> BNV Trading Official</div></div>
-<div class="modal-info-pill"><span>🏷</span><div><strong>Version :</strong> 2026.2.3 — 2 décembre 2026</div></div>
+<div class="modal-info-pill"><span>🏷</span><div><strong>Version :</strong> 2026.2.4 — 2 décembre 2026</div></div>
 <div id="about-site"></div>
 </div>
 <hr class="modal-divider"/>
@@ -7591,10 +7591,8 @@ const n        = _cl.length;
 const totalPnl = _cl.reduce((s,t) => s + (t.pnl||0), 0);
 const wins     = _cl.filter(t => t.pnl > 0).length;
 const wr       = bnvWR(_cl).toFixed(1);
-const capital  = parseFloat(document.getElementById('c-capital')?.value) || 10000;
-const deposit  = parseFloat(document.getElementById('c-deposit')?.value) || 0;
-const withdraw = parseFloat(document.getElementById('c-withdrawal')?.value) || 0;
-const solde    = (capital + deposit - withdraw) + totalPnl;
+const capital  = bnvCapitaux().base;
+const solde    = bnvCapitaux().cap + totalPnl;
 const sign = totalPnl >= 0 ? '+' : '';
 const pnlEl = document.getElementById('h-kpi-pnl');
 if (pnlEl) {
@@ -8388,9 +8386,7 @@ var CODE = function (k) { return (typeof bnvCode === 'function') ? bnvCode(k) : 
 var floorStep = function (x, step) { step = step || 1; return Math.floor(x / step + 1e-9) * step; };
 var fmtQty = function (x, step) { var d = step < 1 ? Math.min(4, Math.max(0, -Math.floor(Math.log10(step)))) : 0; return x.toFixed(d); };
 function instr(a) { return (typeof extractAsset === 'function') ? extractAsset(a || '') : String(a || '').split(/[ \/]/)[0].toUpperCase(); }
-function operCap() {
-return (num('c-capital', 25000) + num('c-deposit', 0) - num('c-withdrawal', 0)) * num('c-oper-pct', 10) / 100;
-}
+function operCap() { return bnvCapitaux().oper; }
 function riskUnit() { return (typeof bnvR1Base === 'function') ? bnvR1Base() : operCap() * num('c-risk-pct', 1) / 100; }
 window.bnvRiskOf = function (t) { return (t.riskDol > 0) ? t.riskDol : riskUnit() * ((typeof bnvScenFactor === 'function') ? bnvScenFactor(t.scen || 'A') : 1); };
 window.bnvROf = function (t) { var r = bnvRiskOf(t); return r > 0 ? (t.pnl || 0) / r : 0; };

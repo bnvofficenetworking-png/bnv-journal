@@ -1,5 +1,22 @@
 # BNV Journal de Trading — historique des versions
 
+## Version 2026.2 — 2 décembre 2026
+
+### Fiabilité
+- Chaque enregistrement est d'abord gardé sur l'appareil, puis envoyé en ligne. En cas de coupure Internet, il est renvoyé automatiquement (indicateur « en attente d'envoi » en bas à droite, alerte si on ferme la page avant l'envoi).
+- Deux onglets ou deux appareils ouverts : la liste des trades se met à jour toute seule quand l'autre la modifie (plus d'écrasement).
+
+### Sécurité
+- Les textes saisis (actif, signal, titre de note, prix…) s'affichent toujours comme du texte, jamais comme du code.
+
+### Paramètres de Risque 2 (PR2) en deux journées
+- Jour 1 = Phase 1, Jour 2 = Phase 2, puis le cycle recommence. Seuls les jours avec au moins un trade clôturé comptent (hors Backtest).
+- LP2 « Pertes Max » et « Trades max » = budget du cycle de 2 jours ; la répartition Jour 1 / Jour 2 et le jour en cours sont affichés.
+- « Début du cycle » et bouton « ↺ Jour 1 aujourd'hui » pour recommencer le cycle.
+- Jauge « Perte journalière », limites et R1 utilisent la limite du jour en cours.
+- Nombre impair de trades : le Jour 1 reçoit la moitié arrondie au-dessus (ex. 9 → 5 + 4).
+- R réalisé des anciens trades sans risque enregistré : même règle que partout (profil actif).
+
 ## Version 2026.1.1 — 2 décembre 2026
 
 - Journal neutre, pour tout utilisateur : aucun courtier pré-rempli (champ « Courtier » vide au départ, chacun saisit le sien).

@@ -1,5 +1,9 @@
 # BNV Journal de Trading — historique des versions
 
+## Version 2026.2.2 — 2 décembre 2026
+
+- Réglages : une valeur hors limites (ex. Phase 1 au-dessus de 99 %, capital négatif) ou incohérente (limite du jour au-dessus de celle de la semaine, semaine au-dessus du mois) est refusée avec un message clair ; la valeur précédente est remise.
+
 ## Version 2026.2.1 — 2 décembre 2026
 
 - Capital par défaut identique partout (10 000 $ si le champ Capital est vide) pour le R réalisé des anciens trades.

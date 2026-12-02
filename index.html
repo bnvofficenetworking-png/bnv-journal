@@ -9805,5 +9805,46 @@ if (typeof showToast === 'function') showToast('🔄 Trades mis à jour depuis u
 };
 })();
 </script>
+<script id="bnv-controles-saisie">
+/* ── Contrôles de saisie des réglages (audit point 7) : valeur hors limites ou incohérente → valeur précédente + message ── */
+(function () {
+  var IDS = ['c-capital','c-oper-pct','c-levier','c-obj-pct','c-cs-theo','c-risk-pct','c-sl-avg','c-stopout-pct-input','c-dd-pct-input','c-phase1-pct',
+    'c-day-loss-pct','c-week-loss-pct','c-month-loss-pct','t-max-day','t-max-week','t-max-month',
+    'c2-day-loss-pct','c2-week-loss-pct','c2-month-loss-pct','t2-max-day','t2-max-week','t2-max-month'];
+  var MIN = { 'c-capital': 1, 'c-levier': 1, 'c-obj-pct': 0.1, 'c-sl-avg': 0.0001 };
+  var ORDRE = [['c-day-loss-pct','c-week-loss-pct','c-month-loss-pct','Pertes max'], ['t-max-day','t-max-week','t-max-month','Trades max'],
+    ['c2-day-loss-pct','c2-week-loss-pct','c2-month-loss-pct','Pertes max'], ['t2-max-day','t2-max-week','t2-max-month','Trades max']];
+  var ok = {};
+  function el(id) { return document.getElementById(id); }
+  function num(id) { var e = el(id); return e ? parseFloat(e.value) : NaN; }
+  function nom(e) { var r = e.closest('.cfg-row, tr, div'), l = r && r.querySelector('.cfg-lbl'); return (l ? l.textContent : e.id).trim(); }
+  function txt(m) { return (typeof window.bnvEsc === 'function') ? window.bnvEsc(m) : String(m).replace(/[<>&"]/g, ''); }
+  function erreur(e, m) {
+    if (ok[e.id] !== undefined) e.value = ok[e.id];
+    if (typeof showToast === 'function') showToast(txt(m), 'error');
+  }
+  function verifier(e) {
+    var v = parseFloat(e.value);
+    var mn = MIN[e.id] !== undefined ? MIN[e.id] : (e.min !== '' ? parseFloat(e.min) : NaN);
+    var mx = e.max !== '' ? parseFloat(e.max) : NaN;
+    if (e.value === '' || isNaN(v)) return nom(e) + ' : entrez un nombre.';
+    if (!isNaN(mn) && v < mn) return nom(e) + ' : minimum ' + mn + '.';
+    if (!isNaN(mx) && v > mx) return nom(e) + ' : maximum ' + mx + '.';
+    for (var i = 0; i < ORDRE.length; i++) {
+      var g = ORDRE[i], k = g.indexOf(e.id); if (k < 0 || k > 2) continue;
+      var j = num(g[0]), s = num(g[1]), m = num(g[2]);
+      if (!isNaN(j) && !isNaN(s) && j > s) return g[3] + ' : la limite du jour ne peut pas dépasser celle de la semaine.';
+      if (!isNaN(s) && !isNaN(m) && s > m) return g[3] + ' : la limite de la semaine ne peut pas dépasser celle du mois.';
+    }
+    return '';
+  }
+  document.addEventListener('focusin', function (ev) { var e = ev.target; if (e && IDS.indexOf(e.id) >= 0) ok[e.id] = e.value; }, true);
+  document.addEventListener('change', function (ev) {
+    var e = ev.target; if (!e || IDS.indexOf(e.id) < 0) return;
+    var m = verifier(e);
+    if (m) erreur(e, m); else ok[e.id] = e.value;
+  }, true);
+})();
+</script>
 </body>
 </html>

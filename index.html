@@ -7234,7 +7234,32 @@ Le <strong style="color:var(--txt)">BNV Journal de Trading</strong> est un outil
 </div>
 <div class="modal-info-pill"><span>📊</span><div><strong>Édition :</strong> Journal officiel BNV Trading</div></div>
 <div class="modal-info-pill"><span>👤</span><div><strong>Développé par :</strong> BNV Trading Official</div></div>
+<div class="modal-info-pill"><span>🏷</span><div><strong>Version :</strong> 2026.2.3 — 2 décembre 2026</div></div>
 <div id="about-site"></div>
+</div>
+<hr class="modal-divider"/>
+<div class="modal-section" id="bnv-calculs">
+<div class="modal-section-title">Comment sont faits les calculs</div>
+<div class="faq-item">
+<div class="faq-q" onclick="toggleFaq(this)">Capital opérationnel <span>+</span></div>
+<div class="faq-a">(Capital total + dépôts − retraits) × % opérationnel. Toutes les limites et tous les risques partent de ce montant. Exemple : 100 000 $ × 10 % = 10 000 $.</div>
+</div>
+<div class="faq-item">
+<div class="faq-q" onclick="toggleFaq(this)">Risque par trade (R1) <span>+</span></div>
+<div class="faq-a"><strong>Paramètres de Risque 1 :</strong> capital opérationnel × % de risque. <strong>Paramètres de Risque 2 :</strong> la perte journalière max est partagée entre deux journées. Jour 1 = Phase 1 (% Phase 1 de la perte max, réparti sur la moitié des trades, arrondie au-dessus) ; Jour 2 = Phase 2 (le reste, sur les trades restants). Exemple : 2 000 $, 62,5 %, 9 trades → Jour 1 = 1 250 $ sur 5 trades (250 $), Jour 2 = 750 $ sur 4 trades (187,50 $). Seuls les jours avec au moins un trade clôturé comptent (hors Backtest). Le coefficient du scénario s'applique ensuite.</div>
+</div>
+<div class="faq-item">
+<div class="faq-q" onclick="toggleFaq(this)">R réalisé <span>+</span></div>
+<div class="faq-a">Résultat du trade ÷ risque du trade. Le risque est celui enregistré à la saisie ; pour un ancien trade sans risque enregistré, on prend le R1 de référence du profil actif × coefficient du scénario.</div>
+</div>
+<div class="faq-item">
+<div class="faq-q" onclick="toggleFaq(this)">Taux de réussite <span>+</span></div>
+<div class="faq-a">Trades gagnants ÷ (gagnants + perdants). Les trades à 0 (break-even) ne comptent pas.</div>
+</div>
+<div class="faq-item">
+<div class="faq-q" onclick="toggleFaq(this)">Limites de perte et jauges <span>+</span></div>
+<div class="faq-a">Chaque limite (jour, semaine, mois) = capital opérationnel × son %. La jauge compare les pertes de la période à cette limite. Une limite du jour ne peut pas dépasser celle de la semaine, ni la semaine celle du mois.</div>
+</div>
 </div>
 <hr class="modal-divider"/>
 <div class="modal-section">
@@ -7253,7 +7278,7 @@ Le <strong style="color:var(--txt)">BNV Journal de Trading</strong> est un outil
 </div>
 <div class="faq-item">
 <div class="faq-q" onclick="toggleFaq(this)">Comment exporter mes trades ? <span>+</span></div>
-<div class="faq-a">Dans <strong>Paramètres</strong>, section Données, cliquez sur <strong>Exporter (CSV)</strong>. Vous obtiendrez un fichier CSV compatible avec Excel, Google Sheets, etc.</div>
+<div class="faq-a">Dans <strong>Paramètres</strong>, section Données : <strong>CSV</strong> donne un fichier lisible par Excel ou Google Sheets ; <strong>Sauvegarde complète</strong> télécharge tout le journal (trades, abstentions, notes, réglages) et permet de le restaurer. Pensez à en faire une régulièrement.</div>
 </div>
 <div class="faq-item">
 <div class="faq-q" onclick="toggleFaq(this)">Puis-je utiliser le journal sur plusieurs appareils ? <span>+</span></div>

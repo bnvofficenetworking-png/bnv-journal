@@ -1,5 +1,10 @@
 # BNV Journal de Trading — historique des versions
 
+## Version 2026.2.3 — 2 décembre 2026
+
+- « En savoir plus » : nouvelle partie « Comment sont faits les calculs » (capital opérationnel, R1, PR2 en deux journées, R réalisé, taux de réussite, limites) et numéro de version.
+- Aide « Comment exporter » : mentionne la Sauvegarde complète (trades, notes, réglages) en plus du CSV.
+
 ## Version 2026.2.2 — 2 décembre 2026
 
 - Réglages : une valeur hors limites (ex. Phase 1 au-dessus de 99 %, capital négatif) ou incohérente (limite du jour au-dessus de celle de la semaine, semaine au-dessus du mois) est refusée avec un message clair ; la valeur précédente est remise.
